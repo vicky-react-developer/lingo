@@ -36,6 +36,10 @@ db.FunctionalTask = require("./functionalTask.model")(sequelize, DataTypes);
 db.FunctionalExercise = require("./funactionalExercise.model")(sequelize, DataTypes);
 db.Attempt = require("./attempt.model")(sequelize, DataTypes);
 db.StudentFaculty = require("./studentFaculty.model")(sequelize, DataTypes);
+db.Part = require("./part.model")(sequelize, DataTypes);
+db.TaskType = require("./taskType.model")(sequelize, DataTypes);
+db.Exercise = require("./exercise.model")(sequelize, DataTypes);
+db.StudentAccess = require("./StudentAccess")(sequelize, DataTypes);
 
 // User ↔ ChatSession
 db.User.hasMany(db.ChatSession, {
@@ -103,30 +107,6 @@ db.FunctionalExercise.belongsTo(db.FunctionalTask, {
   foreignKey: "taskId"
 });
 
-db.FunctionalTask.hasMany(db.Attempt, {
-  foreignKey: "taskId"
-});
-
-db.Attempt.belongsTo(db.FunctionalTask, {
-  foreignKey: "taskId"
-});
-
-db.FunctionalExercise.hasMany(db.Attempt, {
-  foreignKey: "exerciseId"
-});
-
-db.Attempt.belongsTo(db.FunctionalExercise, {
-  foreignKey: "exerciseId"
-});
-
-db.Passage.hasMany(db.Attempt, {
-  foreignKey: "passageId"
-});
-
-db.Attempt.belongsTo(db.Passage, {
-  foreignKey: "passageId"
-});
-
 db.User.hasOne(db.StudentFaculty, {
   foreignKey: "studentId",
   as: "facultyAssignment",
@@ -145,6 +125,36 @@ db.User.hasMany(db.StudentFaculty, {
 db.StudentFaculty.belongsTo(db.User, {
   foreignKey: "facultyId",
   as: "faculty",
+});
+
+
+// Part - Exercise
+db.Part.hasMany(db.Exercise, {
+    foreignKey: "partId",
+    onDelete: "CASCADE"
+});
+
+db.Exercise.belongsTo(db.Part, {
+    foreignKey: "partId"
+});
+
+// TaskType - Exercise
+db.TaskType.hasMany(db.Exercise, {
+    foreignKey: "taskTypeId",
+    onDelete: "CASCADE"
+});
+
+db.Exercise.belongsTo(db.TaskType, {
+    foreignKey: "taskTypeId"
+});
+
+db.User.hasMany(db.StudentAccess, {
+    foreignKey: "userId",
+    onDelete: "CASCADE"
+});
+
+db.StudentAccess.belongsTo(db.User, {
+    foreignKey: "userId"
 });
 
 

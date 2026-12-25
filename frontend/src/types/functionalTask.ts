@@ -1,5 +1,6 @@
 export interface Attempt {
     id: number;
+    activityId: number;
     userAnswer: string;
     correctedAnswer?: string | null;
     explanation?: string | null;
@@ -23,6 +24,7 @@ export interface FunctionalTaskResponse {
 }
 
 export interface FunctionalExerciseResponse extends FunctionalExercise {
+    id: number;
     englishSentence: string;
     tamilSentence: string;
     Attempts: Attempt[];
@@ -33,6 +35,5 @@ export interface SubmitFunctionalExercisePayload {
     englishSentence: string;
     userAnswer: string;
     exerciseId: number;
-    taskId: number;
     taskType: string;
 }

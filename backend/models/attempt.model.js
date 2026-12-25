@@ -1,6 +1,18 @@
 module.exports = (sequelize, DataTypes) => {
-
     const Attempt = sequelize.define("Attempt", {
+        activityType: {
+            type: DataTypes.ENUM(
+                "FUNCTIONAL_EXERCISE",
+                "ALL_TASK_EXERCISE",
+                "PASSAGE"
+            ),
+            allowNull: false
+        },
+
+        activityId: {
+            type: DataTypes.INTEGER,
+            allowNull: false
+        },
 
         userAnswer: {
             type: DataTypes.TEXT,
@@ -23,9 +35,13 @@ module.exports = (sequelize, DataTypes) => {
         score: {
             type: DataTypes.INTEGER
         }
-
     }, {
-        tableName: "attempts"
+        tableName: "attempts",
+        indexes: [
+            {
+                fields: ["userId", "activityType", "activityId"]
+            }
+        ]
     });
 
     return Attempt;

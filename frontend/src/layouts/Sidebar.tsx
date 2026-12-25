@@ -1,11 +1,16 @@
 import { useNavigate, useLocation } from "react-router";
-import { Home, MessageSquare, UserCircle, KeyRound, LogOut } from "lucide-react";
+import { Home, MessageSquare, UserCircle, KeyRound, LogOut, FileChartColumnIncreasing } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import type { Sidemenu, NavButton } from "../types/sidebar";
 
 const navItems: Sidemenu[] = [
     { path: "/home", icon: Home, label: "Home" },
     { path: "/history-category", icon: MessageSquare, label: "Chat History" },
+    {
+        label: "Reports",
+        path: "/reports",
+        icon: FileChartColumnIncreasing,
+    }
 ];
 
 const accountItems: Sidemenu[] = [

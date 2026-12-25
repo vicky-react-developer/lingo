@@ -1,6 +1,6 @@
 const db = require("../models");
 const { askAI, getPrompt } = require("../services/gemini.service");
-const { Sequelize } = require("sequelize");
+const { Op } = require("sequelize");
 
 const { FunctionalTask, FunctionalExercise, Attempt } = db;
 
@@ -10,100 +10,73 @@ exports.getTasks = async (req, res) => {
         const userId = req.user.id;
 
         const tasks = await FunctionalTask.findAll({
-            where: {
-                category
-            },
-
-            attributes: [
-                "id",
-                "type",
-                "title",
-
-                [
-                    Sequelize.fn(
-                        "COUNT",
-                        Sequelize.fn(
-                            "DISTINCT",
-                            Sequelize.col("Attempts.id")
-                        )
-                    ),
-                    "completed"
-                ],
-
-                [
-                    Sequelize.fn(
-                        "COUNT",
-                        Sequelize.fn(
-                            "DISTINCT",
-                            Sequelize.col("FunctionalExercises.id")
-                        )
-                    ),
-                    "totalQuestions"
-                ]
-            ],
-
+            where: category ? { category } : {},
+            attributes: ["id", "type", "title"],
             include: [
                 {
-                    model: Attempt,
-                    attributes: [],
-                    required: false,
-                    where: {
-                        userId
-                    }
-                },
-                {
                     model: FunctionalExercise,
-                    attributes: [],
+                    attributes: ["id"],
                     required: false
                 }
             ],
-
-            group: [
-                "FunctionalTask.id",
-                "FunctionalTask.type",
-                "FunctionalTask.title"
-            ],
-
             order: [["id", "ASC"]]
         });
 
-        return res.json({
-            success: true,
-            data: tasks
+        const exerciseIds = tasks.flatMap(task =>
+            (task.FunctionalExercises || []).map(exercise => exercise.id)
+        );
+
+        let attempts = [];
+
+        if (exerciseIds.length > 0) {
+            attempts = await Attempt.findAll({
+                where: {
+                    userId,
+                    activityType: "FUNCTIONAL_EXERCISE",
+                    activityId: {
+                        [Op.in]: exerciseIds
+                    }
+                },
+                attributes: ["id", "activityId", "isCorrect"],
+                raw: true
+            });
+        }
+
+        const attemptsByExercise = new Map();
+
+        attempts.forEach(attempt => {
+            const exerciseAttempts =
+                attemptsByExercise.get(attempt.activityId) || [];
+
+            exerciseAttempts.push(attempt);
+
+            attemptsByExercise.set(
+                attempt.activityId,
+                exerciseAttempts
+            );
         });
 
-    } catch (e) {
-        console.log("getTasks error", e);
+        const data = tasks.map(task => {
+            const exercises = task.FunctionalExercises || [];
 
-        return res.status(500).json({
-            success: false
-        });
-    }
-};
+            const taskAttempts = exercises.flatMap(exercise =>
+                attemptsByExercise.get(exercise.id) || []
+            );
 
+            const correctExerciseIds = new Set(
+                taskAttempts
+                    .filter(attempt => attempt.isCorrect)
+                    .map(attempt => attempt.activityId)
+            );
 
-
-exports.getFunctionalExercises = async (req, res) => {
-
-    try {
-
-        const { taskId } = req.params;
-
-        const data = await FunctionalExercise.findAll({
-            where: {
-                taskId
-            },
-            order: [["id", "ASC"]],
-            attributes: ["id", "englishSentence", "tamilSentence"],
-            include: [
-                {
-                    model: Attempt,
-                    where: {
-                        userId: req.user.id
-                    },
-                    required: false
-                }
-            ]
+            return {
+                id: task.id,
+                type: task.type,
+                title: task.title,
+                completed: taskAttempts.length,
+                totalQuestions: exercises.length,
+                correct: correctExerciseIds.size
+            };
         });
 
         return res.json({
@@ -111,14 +84,90 @@ exports.getFunctionalExercises = async (req, res) => {
             data
         });
 
-    } catch (e) {
+    } catch (error) {
+        console.error("getTasks error:", error);
 
-        console.log("getTamilSentences error", e);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch tasks"
+        });
+    }
+};
+
+
+
+exports.getFunctionalExercises = async (req, res) => {
+    try {
+        const { taskId } = req.params;
+        const userId = req.user.id;
+
+        const exercises = await FunctionalExercise.findAll({
+            where: {
+                taskId
+            },
+            order: [["id", "ASC"]],
+            attributes: ["id", "englishSentence", "tamilSentence"],
+            raw: true
+        });
+
+        const exerciseIds = exercises.map(exercise => exercise.id);
+
+        let attempts = [];
+
+        if (exerciseIds.length > 0) {
+            attempts = await Attempt.findAll({
+                where: {
+                    userId,
+                    activityType: "FUNCTIONAL_EXERCISE",
+                    activityId: {
+                        [Op.in]: exerciseIds
+                    }
+                },
+                attributes: [
+                    "id",
+                    "activityId",
+                    "userAnswer",
+                    "correctedAnswer",
+                    "explanation",
+                    "isCorrect",
+                    "score",
+                    "createdAt"
+                ],
+                order: [["createdAt", "DESC"]],
+                raw: true
+            });
+        }
+
+        const attemptsByExercise = new Map();
+
+        attempts.forEach(attempt => {
+            const exerciseAttempts =
+                attemptsByExercise.get(attempt.activityId) || [];
+
+            exerciseAttempts.push(attempt);
+
+            attemptsByExercise.set(
+                attempt.activityId,
+                exerciseAttempts
+            );
+        });
+
+        const data = exercises.map(exercise => ({
+            ...exercise,
+            Attempts: attemptsByExercise.get(exercise.id) || []
+        }));
+
+        return res.json({
+            success: true,
+            data
+        });
+
+    } catch (e) {
+        console.log("getFunctionalExercises error", e);
 
         return res.status(500).json({
             success: false
         });
-
     }
 };
 
@@ -129,7 +178,6 @@ exports.submitFunctionalExercise = async (req, res) => {
         const {
             exerciseId,
             userAnswer,
-            taskId,
             taskType
         } = req.body;
 
@@ -139,8 +187,8 @@ exports.submitFunctionalExercise = async (req, res) => {
 
         const attempt = await Attempt.create({
             userId: req.user.id,
-            taskId,
-            exerciseId,
+            activityType: "FUNCTIONAL_EXERCISE",
+            activityId: exerciseId,
             userAnswer,
             correctedAnswer: ai.correctedText,
             explanation: ai.explanation,

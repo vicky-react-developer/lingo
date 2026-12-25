@@ -1,101 +1,132 @@
-const { where } = require("sequelize");
+const { Op } = require("sequelize");
 const { Passage, Attempt } = require("../models");
 const { askAI, getPrompt } = require("../services/gemini.service");
 
-// Get all passages
 exports.getAllPassages = async (req, res) => {
-
     try {
         const { mode } = req.query;
-        const { id: userId } = req.user;
+        const userId = req.user.id;
 
         const passages = await Passage.findAll({
-            where: {
-                mode
-            },
+            where: { mode },
             attributes: ["id", "tamilText"],
             order: [["createdAt", "ASC"]],
-            ...(mode === "Translation" ? {
-                include: [
-                    {
-                        model: Attempt,
-                        where: {
-                            userId
-                        },
-                        required: false
-                    }
-                ]
-            } : {})
+            raw: true
         });
 
-        res.json({
+        let attempts = [];
+
+        if (mode === "Translation" && passages.length > 0) {
+            const passageIds = passages.map(passage => passage.id);
+
+            attempts = await Attempt.findAll({
+                where: {
+                    userId,
+                    activityType: "PASSAGE",
+                    activityId: {
+                        [Op.in]: passageIds
+                    }
+                },
+                attributes: [
+                    "id",
+                    "activityId",
+                    "userAnswer",
+                    "correctedAnswer",
+                    "explanation",
+                    "isCorrect",
+                    "score",
+                    "createdAt"
+                ],
+                order: [["createdAt", "DESC"]],
+                raw: true
+            });
+        }
+
+        const attemptsMap = new Map();
+
+        attempts.forEach(attempt => {
+            const passageAttempts =
+                attemptsMap.get(attempt.activityId) || [];
+
+            passageAttempts.push(attempt);
+
+            attemptsMap.set(attempt.activityId, passageAttempts);
+        });
+
+        const data = passages.map(passage => ({
+            ...passage,
+            Attempts: attemptsMap.get(passage.id) || []
+        }));
+
+        return res.json({
             success: true,
-            data: passages
+            data
         });
 
     } catch (error) {
-
         console.error("Fetch passages error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Failed to fetch passages"
         });
-
     }
-
 };
 
-
-// Get single passage
 exports.getPassageById = async (req, res) => {
-
     try {
-
         const { id } = req.params;
-        const { id: userId } = req.user;
+        const userId = req.user.id;
 
         const passage = await Passage.findOne({
-            where: {
-                id
-            },
+            where: { id },
             attributes: ["id", "tamilText"],
-            include: [
-                {
-                    model: Attempt,
-                    where: {
-                        userId
-                    },
-                    required: false
-                }
-            ]
+            raw: true
         });
 
         if (!passage) {
-
             return res.status(404).json({
                 success: false,
                 message: "Passage not found"
             });
-
         }
 
-        res.json({
+        const attempts = await Attempt.findAll({
+            where: {
+                userId,
+                activityType: "PASSAGE",
+                activityId: passage.id
+            },
+            attributes: [
+                "id",
+                "activityId",
+                "userAnswer",
+                "correctedAnswer",
+                "explanation",
+                "isCorrect",
+                "score",
+                "createdAt"
+            ],
+            order: [["createdAt", "DESC"]],
+            raw: true
+        });
+
+        return res.json({
             success: true,
-            data: passage
+            data: {
+                ...passage,
+                Attempts: attempts
+            }
         });
 
     } catch (error) {
-
         console.error("Fetch passage error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Server error"
         });
-
     }
-
 };
 
 exports.submitPassageTranslation = async (req, res) => {
@@ -117,7 +148,8 @@ exports.submitPassageTranslation = async (req, res) => {
 
         const attempt = await Attempt.create({
             userId,
-            passageId,
+            activityType: "PASSAGE",
+            activityId: passageId,
             userAnswer: translation,
             correctedAnswer: aiResult.correctedText,
             explanation: aiResult.explanation,

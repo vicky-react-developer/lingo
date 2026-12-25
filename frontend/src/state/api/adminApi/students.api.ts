@@ -25,11 +25,41 @@ export const studentsApi = api.injectEndpoints({
             invalidatesTags: [
                 "Students",
             ]
-        })
+        }),
+        getStudentTaskAccess: builder.query({
+            query: (studentId: number) => ({
+                baseURL: API.admin,
+                url: `/students/${studentId}/task-access`,
+                method: "GET",
+            }),
+            providesTags: (_result, _error, studentId) => [
+                { type: "StudentTaskAccess", id: studentId },
+            ],
+        }),
+
+        updateStudentTaskAccess: builder.mutation({
+            query: ({
+                studentId,
+                enabledPartIds,
+            }: {
+                studentId: number;
+                enabledPartIds: number[];
+            }) => ({
+                baseURL: API.admin,
+                url: `/students/${studentId}/task-access`,
+                method: "PUT",
+                data: { enabledPartIds },
+            }),
+            invalidatesTags: (_result, _error, { studentId }) => [
+                { type: "StudentTaskAccess", id: studentId },
+            ],
+        }),
     })
 });
 
 export const {
     useFetchStudentsQuery,
-    useAssignFacultyMutation
+    useAssignFacultyMutation,
+    useGetStudentTaskAccessQuery,
+    useUpdateStudentTaskAccessMutation
 } = studentsApi;

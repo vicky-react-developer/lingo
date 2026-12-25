@@ -12,7 +12,11 @@ export const api = createApi({
         "Chats",
         "FunctionalTasks",
         "FunctionalExercises",
-        "Passages"
+        "Passages",
+        "AllTasks",
+        "AllTaskExercises",
+        "StudentTaskAccess",
+        "AllTasksReport"
     ],
 
     endpoints: () => ({}),

@@ -5,19 +5,25 @@ import {
     Wrench,
     BookOpen,
     MessageSquareText,
+    ClipboardList
 } from "lucide-react";
 
 import Header from "../layouts/Header";
 import Footer from "../layouts/Footer";
 import ModeList from "../components/ModeList";
-import type { Mode } from "../types/common";
-import type { OutletContext } from "../types/common";
+import type { Mode, OutletContext } from "../types/common";
 
 export default function Home() {
     const navigate = useNavigate();
     const { setSidebarOpen } = useOutletContext<OutletContext>();
 
     const modes = [
+        {
+            id: "allTasks",
+            icon: ClipboardList,
+            title: "All Tasks",
+            desc: "Practice English through Tamil to English, Question & Answer, Re-Arrange, and Recall exercises."
+        },
         {
             id: "duolingo",
             icon: Languages,
@@ -45,6 +51,10 @@ export default function Home() {
     ];
 
     const handleNavigation = (mode: Mode) => {
+        if (mode.id === "allTasks") {
+            navigate("/tasks");
+            return;
+        }
         navigate("/modes", {
             state: {
                 category: mode.id,

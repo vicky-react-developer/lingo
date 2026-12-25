@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { GenderMark, Avatar } from "../../components/StudentBadges";
 import SelectField from "../../components/SelectField";
 import { ageFromDob } from "../../utils/format";
@@ -9,16 +9,20 @@ import DataTable from "../../components/DataTable";
 import { useFetchStudentsQuery, useAssignFacultyMutation } from "../../state/api/adminApi/students.api";
 import { useFetchFacultiesOptionsQuery } from "../../state/api/adminApi/faculties.api";
 import { useActivateUserMutation } from "../../state/api/adminApi/users.api";
+import { Settings2 } from "lucide-react";
+import ManageStudentTasks from "../../components/admin/ManageStudentTasks";
 
 const ACTIVE_OPTIONS = [
   { value: "true", label: "Active" },
   { value: "false", label: "Inactive" },
 ];
 
-export default function StudentDirectory() {
+export default function Students() {
   const { data: facultiesData } = useFetchFacultiesOptionsQuery();
   const [activateUser] = useActivateUserMutation();
   const [assignFaculty] = useAssignFacultyMutation();
+
+  const [selectedStudent, setSelectedStudent] = useState<User | null>(null);
 
   const handleFacultyChange = async (studentId: number, facultyId: string) => {
     assignFaculty({ studentId, payload: { facultyId: Number(facultyId) } });
@@ -116,14 +120,38 @@ export default function StudentDirectory() {
         />
       ),
     },
+    {
+      key: "manageTasks" as keyof User,
+      header: "Manage Tasks",
+      render: (r) => (
+        <button
+          type="button"
+          onClick={() => setSelectedStudent(r)}
+          className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 transition hover:bg-blue-100"
+        >
+          <Settings2 size={15} />
+          Manage Tasks
+        </button>
+      ),
+    },
   ];
 
   return (
-    <DataTable<User>
-      title="Students"
-      columns={columns}
-      queryHook={useFetchStudentsQuery}
-      getRowKey={(student) => student.id}
-    />
+    <>
+      <DataTable<User>
+        title="Students"
+        columns={columns}
+        queryHook={useFetchStudentsQuery}
+        getRowKey={(student) => student.id}
+      />
+
+      {selectedStudent && (
+        <ManageStudentTasks
+          studentId={selectedStudent.id}
+          studentName={selectedStudent.name}
+          onClose={() => setSelectedStudent(null)}
+        />
+      )}
+    </>
   );
 }
